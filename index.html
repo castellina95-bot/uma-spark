@@ -55,6 +55,10 @@
         </span>
       </div>
       <div class="flex items-center gap-2 shrink-0">
+        <button id="openSyncModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-xs cursor-pointer" title="원격 오픈소스 DB에서 신규 출시 서포트카드 불러오기">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span>최신 DB 불러오기</span>
+        </button>
         <button id="openDbModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer">
           <i data-lucide="database" class="w-3.5 h-3.5"></i>
           <span>DB 가져오기·추가</span>
@@ -493,6 +497,68 @@
     </div>
   </div>
 
+  <!-- Remote DB Sync Modal -->
+  <div id="syncDbModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="cloud-download" class="w-4 h-4 text-emerald-600"></i>
+            최신 서포트카드 DB 불러오기
+          </h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">오픈소스 GitHub DB(umamusumedb)에서 현재 DB에 없는 신규 SR/SSR 카드를 조회합니다.</p>
+        </div>
+        <button id="closeSyncModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Status & Controls -->
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="syncStatusText" class="text-xs font-semibold text-slate-700">불러오는 중...</div>
+          <button id="refetchRemoteDbBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            다시 조회
+          </button>
+        </div>
+        <div id="syncFilterBar" class="hidden flex flex-wrap items-center gap-2">
+          <div class="relative flex-1 min-w-[180px]">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+            <input id="syncSearchInput" type="text" placeholder="신규 카드명, 캐릭터명, 스킬 검색" class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+          </div>
+          <select id="syncRaritySelect" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700">
+            <option value="전체">등급: 전체</option>
+            <option value="SSR">SSR만</option>
+            <option value="SR">SR만</option>
+          </select>
+          <select id="syncSortSelect" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-700">
+            <option value="release_asc">한섭 출시 임박순 (일섭 출시 오름차순)</option>
+            <option value="release_desc">최신 출시순 (일섭 최신순)</option>
+          </select>
+          <button id="syncSelectAllBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer">표시 전체 선택</button>
+          <button id="syncClearSelBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 cursor-pointer">선택 해제</button>
+        </div>
+      </div>
+
+      <!-- Candidate List -->
+      <div id="syncCardList" class="p-4 overflow-y-auto custom-scroll flex-1 space-y-2 bg-white min-h-[220px]"></div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <div class="text-[11px] text-slate-500">한섭에 방금 나온 카드만 체크해 추가하거나, 일섭 미래시까지 한 번에 추가할 수 있습니다.</div>
+        <div class="flex items-center gap-2">
+          <button id="importAllRemoteBtn" type="button" disabled class="px-3 py-2 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+            신규 전체 추가 (0장)
+          </button>
+          <button id="importSelectedRemoteBtn" type="button" disabled class="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+            선택한 카드 추가 (0장)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -568,6 +634,7 @@
       excludeScope: 'all',
       unownedCardIds: [],
       savedBuilds: [],
+      customSkillMeta: {},
       presets: DEFAULT_PRESETS.map(p => ({ ...p, skills: [...p.skills] })),
       targetSkills: new Set(DEFAULT_PRESETS[0].skills),
       activePreset: 'kyoto_mid_late_table',
@@ -597,6 +664,7 @@
           excludeScope: state.excludeScope,
           unownedCardIds: state.unownedCardIds,
           savedBuilds: state.savedBuilds,
+          customSkillMeta: state.customSkillMeta,
           presets: state.presets,
           customCards
         };
@@ -611,6 +679,10 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const parsed = JSON.parse(raw);
+        if (parsed.customSkillMeta && typeof parsed.customSkillMeta === 'object') {
+          state.customSkillMeta = parsed.customSkillMeta;
+          Object.assign(SKILL_META, state.customSkillMeta);
+        }
         if (Array.isArray(parsed.customCards) && parsed.customCards.length > 0) {
           mergeCardsIntoDb(parsed.customCards, true);
         }
@@ -804,6 +876,320 @@
         showToast(`DB 업데이트 완료 (신규 ${added}장, 갱신 ${updated}장)`, 'success');
       }
       return { added, updated };
+    }
+
+    // =========================================================================
+    // 5.5 REMOTE DB SYNC (GitHub umamusumedb)
+    // =========================================================================
+    const remoteSync = {
+      loading: false,
+      loaded: false,
+      candidates: [],
+      skillMetaMap: {},
+      selectedIds: new Set(),
+      search: '',
+      rarity: '전체',
+      sort: 'release_asc'
+    };
+
+    const REMOTE_DB_BASES = [
+      'https://raw.githubusercontent.com/tianyu19920816/umamusumedb/main/public/data',
+      'https://cdn.jsdelivr.net/gh/tianyu19920816/umamusumedb@main/public/data'
+    ];
+
+    function parseMaybeJson(val, fallback) {
+      if (val == null) return fallback;
+      if (typeof val === 'string') {
+        try { return JSON.parse(val); } catch (e) { return fallback; }
+      }
+      return val;
+    }
+
+    function getMaxEffectVal(effects, key, maxLv) {
+      if (!effects || !effects[key]) return 0;
+      const obj = effects[key];
+      if (typeof obj === 'number') return obj;
+      const lvKey = `lv${maxLv}`;
+      if (obj[lvKey] != null) return Number(obj[lvKey]) || 0;
+      const keys = Object.keys(obj).sort((a, b) => (parseInt(a.replace(/\D/g, ''), 10) || 0) - (parseInt(b.replace(/\D/g, ''), 10) || 0));
+      return keys.length ? (Number(obj[keys[keys.length - 1]]) || 0) : 0;
+    }
+
+    function mapRemoteCardType(t) {
+      const m = {
+        speed: '스피드', stamina: '스태미나', power: '파워', guts: '근성',
+        wisdom: '지능', wit: '지능', intelligence: '지능',
+        friend: '친구', pal: '친구', group: '그룹'
+      };
+      return m[String(t || '').toLowerCase()] || '스피드';
+    }
+
+    function mapRemoteSkillCat(t) {
+      const s = String(t || '').toLowerCase();
+      if (s.includes('accel')) return '가속';
+      if (s.includes('recov') || s.includes('heal') || s.includes('stamina')) return '회복';
+      if (s.includes('passive') || s.includes('stat') || s.includes('green')) return '패시브';
+      if (s.includes('debuff')) return '디버프';
+      if (s.includes('pos') || s.includes('lane') || s.includes('vision')) return '포지션';
+      return '속도';
+    }
+
+    function mapRemoteDist(d) {
+      const m = { short: '단거리', sprint: '단거리', mile: '마일', medium: '중거리', middle: '중거리', long: '장거리', dirt: '더트' };
+      return m[String(d || '').toLowerCase()] || null;
+    }
+
+    function mapRemoteStyle(st) {
+      const m = { front: '도주', runner: '도주', pace: '선행', leader: '선행', late: '선입', betweener: '선입', end: '추입', chaser: '추입' };
+      return m[String(st || '').toLowerCase()] || null;
+    }
+
+    async function fetchJsonWithFallback(filename) {
+      const bust = `?t=${Date.now()}`;
+      let lastErr = null;
+      for (const base of REMOTE_DB_BASES) {
+        try {
+          const res = await fetch(`${base}/${filename}${bust}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('네트워크 요청 실패');
+    }
+
+    async function fetchRemoteLatestDb(force = false) {
+      if (remoteSync.loading) return;
+      if (remoteSync.loaded && !force) {
+        renderSyncModalList();
+        return;
+      }
+      remoteSync.loading = true;
+      const statusEl = document.getElementById('syncStatusText');
+      const listEl = document.getElementById('syncCardList');
+      const filterBar = document.getElementById('syncFilterBar');
+      statusEl.textContent = 'GitHub 최신 DB(서포트카드 · 한국어 스킬) 불러오는 중...';
+      filterBar.classList.add('hidden');
+      listEl.innerHTML = `
+        <div class="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
+          <i data-lucide="loader-2" class="w-6 h-6 animate-spin text-emerald-600"></i>
+          <div class="text-xs font-medium text-slate-500">최신 서포트카드 목록을 가져오고 있습니다...</div>
+        </div>`;
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        const [rawCards, rawSkills] = await Promise.all([
+          fetchJsonWithFallback('supportCards.json'),
+          fetchJsonWithFallback('skills-lite.ko.json')
+        ]);
+
+        // Build English skill name -> Korean skill info map
+        const skillByEn = new Map();
+        const skillMetaMap = {};
+        (Array.isArray(rawSkills) ? rawSkills : []).forEach(sk => {
+          if (!sk) return;
+          const koName = String(sk.name || sk.name_jp || sk.name_en || '').trim();
+          if (!koName) return;
+          const info = {
+            name: koName,
+            pt: Number(sk.cost) || 160,
+            cat: mapRemoteSkillCat(sk.effect_type || sk.skill_type),
+            cond: String(sk.effect || '원격 DB 스킬').trim(),
+            dist: mapRemoteDist(sk.distance),
+            style: mapRemoteStyle(sk.style)
+          };
+          if (sk.name_en) skillByEn.set(String(sk.name_en).trim().toLowerCase(), info);
+          if (sk.name_jp) skillByEn.set(String(sk.name_jp).trim().toLowerCase(), info);
+          skillByEn.set(koName.toLowerCase(), info);
+          if (!SKILL_META[koName]) {
+            skillMetaMap[koName] = { pt: info.pt, cat: info.cat, rare: sk.rarity === 'gold' || sk.rarity === 'rare', cond: info.cond };
+          }
+        });
+
+        const existingIds = new Set(state.cards.map(c => String(c.id)));
+        const candidates = [];
+
+        (Array.isArray(rawCards) ? rawCards : []).forEach(rc => {
+          if (!rc) return;
+          const rarity = String(rc.rarity || '').toUpperCase();
+          if (rarity !== 'SSR' && rarity !== 'SR') return;
+          const numericId = rc.support_id ? String(rc.support_id) : String(rc.id || '');
+          if (!numericId || existingIds.has(numericId)) return;
+
+          const i18n = parseMaybeJson(rc.i18n, {});
+          const koInfo = (i18n && i18n.ko) || {};
+          const charName = String(koInfo.name || rc.character || rc.name_jp || rc.name_en || '').trim();
+          const cardSub = String(koInfo.title || rc.title_jp || rc.title_en || '').trim();
+          const fullTitle = cardSub ? `[${cardSub}] ${charName}` : charName;
+
+          const effects = parseMaybeJson(rc.effects, {});
+          const maxLv = Number(rc.max_level) || (rarity === 'SSR' ? 50 : 45);
+          const rawHints = parseMaybeJson(rc.hint_skills, []);
+          const rawEvents = parseMaybeJson(rc.event_skills, []);
+          const rawAll = parseMaybeJson(rc.skills, []);
+
+          const distSet = new Set();
+          const styleSet = new Set();
+          const mapSkillList = (arr) => {
+            const out = [];
+            (Array.isArray(arr) ? arr : []).forEach(s => {
+              const key = String(s || '').trim().toLowerCase();
+              if (!key) return;
+              const info = skillByEn.get(key);
+              if (info) {
+                if (!out.includes(info.name)) out.push(info.name);
+                if (info.dist) distSet.add(info.dist);
+                if (info.style) styleSet.add(info.style);
+              } else {
+                const rawStr = String(s).trim();
+                if (!out.includes(rawStr)) out.push(rawStr);
+              }
+            });
+            return out;
+          };
+
+          let hintSkills = mapSkillList(rawHints);
+          let eventSkills = mapSkillList(rawEvents);
+          if (hintSkills.length === 0 && eventSkills.length === 0 && Array.isArray(rawAll)) {
+            hintSkills = mapSkillList(rawAll);
+          }
+
+          candidates.push({
+            id: numericId,
+            title: fullTitle,
+            character: charName,
+            rarity,
+            type: mapRemoteCardType(rc.type),
+            distances: [...distSet],
+            styles: [...styleSet],
+            hintLv: getMaxEffectVal(effects, 'hint_levels', maxLv),
+            hintRate: getMaxEffectVal(effects, 'hint_frequency', maxLv),
+            raceBonus: getMaxEffectVal(effects, 'race_bonus', maxLv),
+            spBonus: getMaxEffectVal(effects, 'skill_point_bonus', maxLv),
+            specialtyRate: getMaxEffectVal(effects, 'specialty_priority', maxLv),
+            sourceUrl: `https://uma.inven.co.kr/db/scard/${numericId}`,
+            hintSkills,
+            eventSkills,
+            releaseDateJp: rc.release_date_jp || rc.release_date || ''
+          });
+        });
+
+        remoteSync.candidates = candidates;
+        remoteSync.skillMetaMap = skillMetaMap;
+        remoteSync.selectedIds = new Set();
+        remoteSync.loaded = true;
+        filterBar.classList.remove('hidden');
+        renderSyncModalList();
+      } catch (err) {
+        statusEl.textContent = '원격 DB 불러오기 실패';
+        listEl.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <div class="text-xs font-bold text-rose-600">최신 DB를 불러오지 못했습니다.</div>
+            <div class="text-[11px] text-slate-500">네트워크 상태나 미리보기 환경의 외부 접속 제한 때문일 수 있습니다. GitHub Pages 배포 환경에서 '다시 조회'를 눌러주세요.</div>
+          </div>`;
+      } finally {
+        remoteSync.loading = false;
+      }
+    }
+
+    function getFilteredRemoteCandidates() {
+      const q = remoteSync.search.trim().toLowerCase();
+      return remoteSync.candidates
+        .filter(c => {
+          if (remoteSync.rarity !== '전체' && c.rarity !== remoteSync.rarity) return false;
+          if (q) {
+            const hay = `${c.id} ${c.title} ${c.character} ${c.type} ${c.hintSkills.join(' ')} ${c.eventSkills.join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const da = a.releaseDateJp || '9999-99-99';
+          const db = b.releaseDateJp || '9999-99-99';
+          if (remoteSync.sort === 'release_desc') {
+            return db.localeCompare(da) || (Number(b.id) - Number(a.id));
+          }
+          return da.localeCompare(db) || (Number(a.id) - Number(b.id));
+        });
+    }
+
+    function renderSyncModalList() {
+      const statusEl = document.getElementById('syncStatusText');
+      const listEl = document.getElementById('syncCardList');
+      const importSelBtn = document.getElementById('importSelectedRemoteBtn');
+      const importAllBtn = document.getElementById('importAllRemoteBtn');
+
+      const totalNew = remoteSync.candidates.length;
+      const filtered = getFilteredRemoteCandidates();
+      statusEl.innerHTML = totalNew > 0
+        ? `현재 DB에 없는 신규 SR/SSR 카드 <span class="text-emerald-700 font-bold">${totalNew}장</span> 발견 (표시 ${filtered.length}장)`
+        : `이미 최신 상태입니다! 추가할 신규 SR/SSR 카드가 없습니다.`;
+
+      importSelBtn.textContent = `선택한 카드 추가 (${remoteSync.selectedIds.size}장)`;
+      importSelBtn.disabled = remoteSync.selectedIds.size === 0;
+      importAllBtn.textContent = `신규 전체 추가 (${totalNew}장)`;
+      importAllBtn.disabled = totalNew === 0;
+
+      if (totalNew === 0) {
+        listEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-500">모든 원격 DB 카드가 이미 반영되어 있습니다.</div>`;
+        return;
+      }
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-500">검색 조건에 맞는 신규 카드가 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const checked = remoteSync.selectedIds.has(c.id);
+        const typeCls = TYPE_BADGE[c.type] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const rarityCls = c.rarity === 'SSR'
+          ? 'bg-gradient-to-r from-fuchsia-600 to-amber-500 text-white'
+          : 'bg-amber-100 text-amber-800 border border-amber-300';
+        const skillPreview = [...c.hintSkills.slice(0, 6), ...c.eventSkills.slice(0, 3)];
+        const extraCnt = (c.hintSkills.length + c.eventSkills.length) - skillPreview.length;
+        return `
+          <label class="flex items-start gap-3 p-3 rounded-xl border transition-colors cursor-pointer ${
+            checked ? 'bg-emerald-50/70 border-emerald-300' : 'bg-white border-slate-200 hover:bg-slate-50'
+          }">
+            <input type="checkbox" data-sync-card-id="${c.id}" ${checked ? 'checked' : ''} class="mt-1 w-4 h-4 rounded accent-emerald-600 cursor-pointer shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${rarityCls}">${c.rarity}</span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${typeCls}">${c.type}</span>
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(c.title)}</span>
+                <span class="text-[10px] text-slate-400">ID ${escapeHtml(c.id)}</span>
+                ${c.releaseDateJp ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">일섭 ${escapeHtml(c.releaseDateJp)}</span>` : ''}
+              </div>
+              <div class="text-[11px] text-slate-500">
+                힌트 Lv.${c.hintLv} (${c.hintRate}%) · 레보 ${c.raceBonus}% · 특기율 ${c.specialtyRate} · 힌트 ${c.hintSkills.length}개 / 이벤트 ${c.eventSkills.length}개
+              </div>
+              <div class="flex flex-wrap gap-1">
+                ${skillPreview.map(s => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">${escapeHtml(s)}</span>`).join('')}
+                ${extraCnt > 0 ? `<span class="text-[10px] text-slate-400 self-center">+${extraCnt}개</span>` : ''}
+              </div>
+            </div>
+          </label>`;
+      }).join('');
+    }
+
+    function importRemoteCards(cardsToAdd) {
+      if (!cardsToAdd || cardsToAdd.length === 0) return;
+      cardsToAdd.forEach(c => {
+        [...c.hintSkills, ...c.eventSkills].forEach(sk => {
+          if (remoteSync.skillMetaMap[sk] && !SKILL_META[sk]) {
+            SKILL_META[sk] = remoteSync.skillMetaMap[sk];
+            state.customSkillMeta[sk] = remoteSync.skillMetaMap[sk];
+          }
+        });
+      });
+      const addedSet = new Set(cardsToAdd.map(c => c.id));
+      mergeCardsIntoDb(cardsToAdd, false);
+      remoteSync.candidates = remoteSync.candidates.filter(c => !addedSet.has(c.id));
+      addedSet.forEach(id => remoteSync.selectedIds.delete(id));
+      saveState();
+      renderAll();
+      document.getElementById('syncDbModal').classList.add('hidden');
     }
 
     // =========================================================================
@@ -1888,6 +2274,51 @@
       document.getElementById('closeDetailModalBtn').addEventListener('click', () => detailModal.classList.add('hidden'));
       detailModal.addEventListener('click', e => { if (e.target === detailModal) detailModal.classList.add('hidden'); });
 
+      // Remote Sync Modal
+      const syncModal = document.getElementById('syncDbModal');
+      document.getElementById('openSyncModalBtn').addEventListener('click', () => {
+        syncModal.classList.remove('hidden');
+        fetchRemoteLatestDb(false);
+      });
+      document.getElementById('closeSyncModalBtn').addEventListener('click', () => syncModal.classList.add('hidden'));
+      syncModal.addEventListener('click', e => { if (e.target === syncModal) syncModal.classList.add('hidden'); });
+      document.getElementById('refetchRemoteDbBtn').addEventListener('click', () => fetchRemoteLatestDb(true));
+      document.getElementById('syncSearchInput').addEventListener('input', e => {
+        remoteSync.search = e.target.value;
+        renderSyncModalList();
+      });
+      document.getElementById('syncRaritySelect').addEventListener('change', e => {
+        remoteSync.rarity = e.target.value;
+        renderSyncModalList();
+      });
+      document.getElementById('syncSortSelect').addEventListener('change', e => {
+        remoteSync.sort = e.target.value;
+        renderSyncModalList();
+      });
+      document.getElementById('syncSelectAllBtn').addEventListener('click', () => {
+        getFilteredRemoteCandidates().forEach(c => remoteSync.selectedIds.add(c.id));
+        renderSyncModalList();
+      });
+      document.getElementById('syncClearSelBtn').addEventListener('click', () => {
+        remoteSync.selectedIds.clear();
+        renderSyncModalList();
+      });
+      document.getElementById('syncCardList').addEventListener('change', e => {
+        const cb = e.target.closest('[data-sync-card-id]');
+        if (!cb) return;
+        const id = cb.dataset.syncCardId;
+        if (cb.checked) remoteSync.selectedIds.add(id);
+        else remoteSync.selectedIds.delete(id);
+        renderSyncModalList();
+      });
+      document.getElementById('importSelectedRemoteBtn').addEventListener('click', () => {
+        const chosen = remoteSync.candidates.filter(c => remoteSync.selectedIds.has(c.id));
+        importRemoteCards(chosen);
+      });
+      document.getElementById('importAllRemoteBtn').addEventListener('click', () => {
+        importRemoteCards([...remoteSync.candidates]);
+      });
+
       // DB Modal open/close & tabs
       const dbModal = document.getElementById('dbModal');
       document.getElementById('openDbModalBtn').addEventListener('click', () => {
@@ -2080,6 +2511,10 @@
         state.excludeScope = 'all';
         state.unownedCardIds = [];
         state.savedBuilds = [];
+        state.customSkillMeta = {};
+        remoteSync.loaded = false;
+        remoteSync.candidates = [];
+        remoteSync.selectedIds.clear();
         state.presets = DEFAULT_PRESETS.map(p => ({ ...p, skills: [...p.skills] }));
         state.activePreset = DEFAULT_PRESETS[0].id;
         state.targetSkills = new Set(DEFAULT_PRESETS[0].skills);
