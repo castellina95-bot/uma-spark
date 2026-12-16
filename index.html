@@ -120,6 +120,50 @@
         <div class="flex flex-wrap items-center gap-1.5" id="excludeCardsChips"></div>
       </div>
 
+      <!-- Legacy (Parents & Grandparents) White Sparks Star Counter Bar -->
+      <div class="bg-sky-50/70 rounded-xl border border-sky-200/90 p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-flex items-center gap-1 text-xs font-bold text-sky-950">
+              <i data-lucide="git-branch" class="w-3.5 h-3.5 text-sky-600"></i>
+              <span>부모·조부모 계승 백인자 (별 수 합산 · 목표 자동 제외)</span>
+            </span>
+            <span id="legacySummaryBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">총 ★0 · 충족 제외 0개</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="legacyThresholdSelect" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-sky-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500" title="부모·조부모 합산 별 수가 이 기준 이상이면 목표 스킬에서 자동 제외됩니다">
+              <option value="1">합산 1★ 이상 제외</option>
+              <option value="2">합산 2★ 이상 제외</option>
+              <option value="3" selected>합산 3★ 이상 제외</option>
+              <option value="4">합산 4★ 이상 제외</option>
+              <option value="6">합산 6★ 이상 제외</option>
+              <option value="9">합산 9★ 이상 제외</option>
+            </select>
+            <button id="purgeLegacyTargetsBtn" type="button" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer">
+              충족 목표 영구 삭제
+            </button>
+            <button id="clearLegacyBtn" type="button" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-slate-600 border border-sky-200 hover:bg-sky-100/60 transition-colors cursor-pointer">
+              계승 초기화
+            </button>
+            <button id="toggleLegacyPanelBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white text-sky-800 border border-sky-200 hover:bg-sky-100/60 transition-colors cursor-pointer">
+              <span id="toggleLegacyPanelLabel">접기</span>
+              <i data-lucide="chevron-up" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="legacyPanelBody" class="space-y-2.5">
+          <div id="legacyPedigreeGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
+          <div id="legacyStarTotalsBox" class="hidden bg-white/90 rounded-lg border border-sky-200/80 p-2.5 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700">스킬별 별 합산 &amp; 반대쪽 필요 별 수</span>
+              <span id="legacyThresholdHint" class="text-[10px] text-slate-500">기준 3★ 이상 충족 시 자동 제외</span>
+            </div>
+            <div id="legacyStarTotalsList" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Unowned / Ban from Recommendation Bar -->
       <div id="unownedBar" class="hidden bg-slate-100/90 rounded-xl border border-slate-200 p-2.5 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -559,6 +603,40 @@
     </div>
   </div>
 
+  <!-- Legacy Slot Skill Picker Modal -->
+  <div id="legacySkillModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-2xl max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="legacyModalTitle" class="text-sm sm:text-base font-bold text-slate-900">계승 백인자 선택</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">개체가 보유한 백인자의 별(★1~★3)을 선택하면 합산 별 수와 반대쪽 필요 별 수가 자동 계산됩니다.</p>
+        </div>
+        <button id="closeLegacyModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 min-w-[180px]">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="legacyModalSearchInput" type="text" placeholder="스킬명 또는 조건 검색" class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+        </div>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <input id="legacyModalTargetOnly" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-sky-600 cursor-pointer" />
+          <span>목표 스킬만 보기</span>
+        </label>
+        <button id="legacyModalClearSlotBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 cursor-pointer">이 개체 비우기</button>
+      </div>
+
+      <div id="legacyModalSkillList" class="p-4 overflow-y-auto custom-scroll flex-1 space-y-1.5 bg-white min-h-[240px]"></div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <div id="legacyModalFooterSummary" class="text-xs font-semibold text-slate-600">선택 0개 · 총 ★0</div>
+        <button id="doneLegacyModalBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer">완료</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -622,6 +700,43 @@
       '디버프': 'bg-rose-50 text-rose-700 border-rose-200'
     };
 
+    const LEGACY_SLOTS = [
+      { id: 'father', side: 'father', role: 'parent', label: '부 (친부모 1)', shortLabel: '부' },
+      { id: 'gf1', side: 'father', role: 'grandparent', label: '조부 1 (부측)', shortLabel: '조부1' },
+      { id: 'gm1', side: 'father', role: 'grandparent', label: '조모 1 (부측)', shortLabel: '조모1' },
+      { id: 'mother', side: 'mother', role: 'parent', label: '모 (친부모 2)', shortLabel: '모' },
+      { id: 'gf2', side: 'mother', role: 'grandparent', label: '조부 2 (모측)', shortLabel: '조부2' },
+      { id: 'gm2', side: 'mother', role: 'grandparent', label: '조모 2 (모측)', shortLabel: '조모2' }
+    ];
+
+    function createDefaultLegacyState() {
+      const slots = {};
+      LEGACY_SLOTS.forEach(s => { slots[s.id] = { name: '', skills: {} }; });
+      return { threshold: 3, panelOpen: true, slots };
+    }
+
+    function normalizeLegacyState(raw) {
+      const base = createDefaultLegacyState();
+      if (!raw || typeof raw !== 'object') return base;
+      const th = Number(raw.threshold);
+      if (Number.isFinite(th) && th >= 1 && th <= 18) base.threshold = th;
+      if (typeof raw.panelOpen === 'boolean') base.panelOpen = raw.panelOpen;
+      if (raw.slots && typeof raw.slots === 'object') {
+        LEGACY_SLOTS.forEach(s => {
+          const src = raw.slots[s.id];
+          if (!src || typeof src !== 'object') return;
+          base.slots[s.id].name = typeof src.name === 'string' ? src.name.slice(0, 24) : '';
+          if (src.skills && typeof src.skills === 'object') {
+            Object.entries(src.skills).forEach(([sk, stars]) => {
+              const st = Math.max(1, Math.min(3, Number(stars) || 0));
+              if (sk && st >= 1) base.slots[s.id].skills[sk] = st;
+            });
+          }
+        });
+      }
+      return base;
+    }
+
     // =========================================================================
     // 4. APPLICATION STATE
     // =========================================================================
@@ -632,6 +747,7 @@
       lockedIds: new Set(),
       excludeCardIds: [],
       excludeScope: 'all',
+      legacy: createDefaultLegacyState(),
       unownedCardIds: [],
       savedBuilds: [],
       customSkillMeta: {},
@@ -662,6 +778,7 @@
           activePreset: state.activePreset,
           excludeCardIds: state.excludeCardIds,
           excludeScope: state.excludeScope,
+          legacy: state.legacy,
           unownedCardIds: state.unownedCardIds,
           savedBuilds: state.savedBuilds,
           customSkillMeta: state.customSkillMeta,
@@ -704,6 +821,9 @@
         }
         if (parsed.excludeScope === 'hint' || parsed.excludeScope === 'all') {
           state.excludeScope = parsed.excludeScope;
+        }
+        if (parsed.legacy) {
+          state.legacy = normalizeLegacyState(parsed.legacy);
         }
         if (Array.isArray(parsed.unownedCardIds)) {
           state.unownedCardIds = parsed.unownedCardIds.filter(id => validIds.has(id));
@@ -797,13 +917,292 @@
       return map;
     }
 
+    function getLegacySkillSummary() {
+      const map = new Map();
+      const th = state.legacy.threshold || 3;
+      LEGACY_SLOTS.forEach(slot => {
+        const slotData = state.legacy.slots[slot.id] || { name: '', skills: {} };
+        Object.entries(slotData.skills || {}).forEach(([sk, stars]) => {
+          const st = Math.max(1, Math.min(3, Number(stars) || 0));
+          if (!st) return;
+          if (!map.has(sk)) {
+            map.set(sk, { totalStars: 0, fatherStars: 0, motherStars: 0, remaining: th, satisfied: false, entries: [] });
+          }
+          const rec = map.get(sk);
+          rec.totalStars += st;
+          if (slot.side === 'father') rec.fatherStars += st;
+          else rec.motherStars += st;
+          rec.entries.push({
+            slotId: slot.id,
+            shortLabel: slot.shortLabel,
+            name: slotData.name || '',
+            side: slot.side,
+            stars: st
+          });
+        });
+      });
+      map.forEach(rec => {
+        rec.remaining = Math.max(0, th - rec.totalStars);
+        rec.satisfied = rec.totalStars >= th;
+      });
+      return map;
+    }
+
     function getEffectiveTargetSkills() {
       const excluded = getExcludedSkillMap();
+      const legacySummary = getLegacySkillSummary();
       const eff = new Set();
       state.targetSkills.forEach(sk => {
-        if (!excluded.has(sk)) eff.add(sk);
+        const leg = legacySummary.get(sk);
+        if (!excluded.has(sk) && !(leg && leg.satisfied)) eff.add(sk);
       });
       return eff;
+    }
+
+    const legacyModalState = {
+      slotId: null,
+      search: '',
+      targetOnly: true
+    };
+
+    function setLegacySlotSkill(slotId, skillName, stars) {
+      const slotData = state.legacy.slots[slotId];
+      if (!slotData) return;
+      const st = Number(stars) || 0;
+      if (st <= 0) {
+        delete slotData.skills[skillName];
+      } else {
+        slotData.skills[skillName] = Math.max(1, Math.min(3, st));
+      }
+      saveState();
+      renderAll();
+      if (legacyModalState.slotId === slotId) {
+        renderLegacySkillModalList();
+      }
+    }
+
+    function cycleLegacySlotSkillStar(slotId, skillName) {
+      const slotData = state.legacy.slots[slotId];
+      if (!slotData || !slotData.skills[skillName]) return;
+      const next = (slotData.skills[skillName] % 3) + 1;
+      setLegacySlotSkill(slotId, skillName, next);
+    }
+
+    function openLegacySkillModal(slotId) {
+      const slotMeta = LEGACY_SLOTS.find(s => s.id === slotId);
+      if (!slotMeta) return;
+      legacyModalState.slotId = slotId;
+      legacyModalState.search = '';
+      const slotData = state.legacy.slots[slotId];
+      const titleSuffix = slotData && slotData.name ? ` · ${slotData.name}` : '';
+      document.getElementById('legacyModalTitle').textContent = `${slotMeta.label}${titleSuffix} 백인자 선택`;
+      document.getElementById('legacyModalSearchInput').value = '';
+      document.getElementById('legacyModalTargetOnly').checked = legacyModalState.targetOnly;
+      document.getElementById('legacySkillModal').classList.remove('hidden');
+      renderLegacySkillModalList();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderLegacySkillModalList() {
+      const slotId = legacyModalState.slotId;
+      if (!slotId) return;
+      const slotData = state.legacy.slots[slotId] || { name: '', skills: {} };
+      const legacySummary = getLegacySkillSummary();
+      const th = state.legacy.threshold || 3;
+      const q = legacyModalState.search.trim().toLowerCase();
+
+      const skills = getAllUniqueSkillsWithCounts().filter(sk => {
+        if (legacyModalState.targetOnly && !state.targetSkills.has(sk.name) && !slotData.skills[sk.name]) return false;
+        if (q && !sk.name.toLowerCase().includes(q) && !sk.cond.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const listEl = document.getElementById('legacyModalSkillList');
+      const checkedCount = Object.keys(slotData.skills).length;
+      const checkedStars = Object.values(slotData.skills).reduce((a, b) => a + b, 0);
+      document.getElementById('legacyModalFooterSummary').textContent = `이 개체 선택 ${checkedCount}개 · 총 ★${checkedStars}`;
+
+      if (skills.length === 0) {
+        listEl.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">${
+          legacyModalState.targetOnly
+            ? '선택된 목표 백인자 스킬이 없거나 검색 결과가 없습니다. "목표 스킬만 보기"를 해제해보세요.'
+            : '검색 조건에 맞는 스킬이 없습니다.'
+        }</div>`;
+        return;
+      }
+
+      listEl.innerHTML = skills.map(sk => {
+        const curStars = slotData.skills[sk.name] || 0;
+        const summary = legacySummary.get(sk.name);
+        const totalStars = summary ? summary.totalStars : 0;
+        const otherEntries = summary ? summary.entries.filter(e => e.slotId !== slotId) : [];
+        const otherStars = otherEntries.reduce((sum, e) => sum + e.stars, 0);
+        const remaining = Math.max(0, th - totalStars);
+        const catCls = CAT_BADGE[sk.cat] || 'bg-slate-50 text-slate-600 border-slate-200';
+        return `
+          <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+            curStars > 0 ? 'bg-sky-50/70 border-sky-300' : 'bg-white border-slate-200'
+          }">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold text-slate-900">${escapeHtml(sk.name)}</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border ${catCls}">${escapeHtml(sk.cat)}</span>
+                ${totalStars > 0
+                  ? remaining === 0
+                    ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">합계 ★${totalStars} (기준 충족)</span>`
+                    : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-100 text-sky-800">합계 ★${totalStars}/${th} (★${remaining} 부족)</span>`
+                  : ''}
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5 truncate">
+                ${otherStars > 0
+                  ? `다른 개체 보유 ★${otherStars} (${otherEntries.map(e => `${e.shortLabel} ★${e.stars}`).join(', ')})`
+                  : escapeHtml(sk.cond)}
+              </div>
+            </div>
+            <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 gap-0.5 shrink-0">
+              ${[0, 1, 2, 3].map(st => {
+                const active = curStars === st;
+                const label = st === 0 ? '없음' : `★${st}`;
+                return `<button type="button" data-set-legacy-skill="${escapeHtml(sk.name)}" data-set-legacy-stars="${st}" class="px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                  active
+                    ? st === 0
+                      ? 'bg-white text-slate-700 shadow-xs'
+                      : 'bg-sky-600 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }">${label}</button>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderLegacySection() {
+      const legacySummary = getLegacySkillSummary();
+      const th = state.legacy.threshold || 3;
+
+      let totalStarsAll = 0;
+      let totalEntriesAll = 0;
+      let hasAnyName = false;
+      LEGACY_SLOTS.forEach(s => {
+        const d = state.legacy.slots[s.id];
+        if (d.name) hasAnyName = true;
+        Object.values(d.skills).forEach(st => {
+          totalStarsAll += st;
+          totalEntriesAll++;
+        });
+      });
+
+      const satisfiedTargetSkills = [...state.targetSkills].filter(sk => {
+        const rec = legacySummary.get(sk);
+        return rec && rec.satisfied;
+      });
+
+      document.getElementById('legacySummaryBadge').textContent = `총 ★${totalStarsAll} (${totalEntriesAll}개) · 목표 충족 제외 ${satisfiedTargetSkills.length}개`;
+      document.getElementById('legacyThresholdSelect').value = String(th);
+      document.getElementById('legacyThresholdHint').textContent = `합산 ★${th} 이상 충족 시 목표 백인자에서 자동 제외 · 칩의 ★을 누르면 별 수(1→2→3) 변경`;
+      document.getElementById('purgeLegacyTargetsBtn').classList.toggle('hidden', satisfiedTargetSkills.length === 0);
+      document.getElementById('clearLegacyBtn').classList.toggle('hidden', totalEntriesAll === 0 && !hasAnyName);
+
+      const bodyEl = document.getElementById('legacyPanelBody');
+      bodyEl.classList.toggle('hidden', !state.legacy.panelOpen);
+      const toggleLabel = document.getElementById('toggleLegacyPanelLabel');
+      if (toggleLabel) toggleLabel.textContent = state.legacy.panelOpen ? '접기' : '펼치기';
+
+      // Render 2-column pedigree (부계 vs 모계)
+      const renderSideCol = (side, heading, sideBadgeCls, cardBorderCls) => {
+        const slots = LEGACY_SLOTS.filter(s => s.side === side);
+        const sideStars = slots.reduce((sum, s) => sum + Object.values(state.legacy.slots[s.id].skills).reduce((a, b) => a + b, 0), 0);
+        return `
+          <div class="bg-white/85 rounded-xl border ${cardBorderCls} p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${sideBadgeCls}">${heading}</span>
+              <span class="text-[11px] font-semibold text-slate-500">합계 ★${sideStars}</span>
+            </div>
+            <div class="space-y-1.5">
+              ${slots.map(slot => {
+                const d = state.legacy.slots[slot.id];
+                const entries = Object.entries(d.skills);
+                const slotStars = entries.reduce((sum, [, st]) => sum + st, 0);
+                const isParent = slot.role === 'parent';
+                return `
+                  <div class="rounded-lg border ${isParent ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200/80 bg-white'} p-2 space-y-1.5">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
+                          isParent
+                            ? side === 'father' ? 'bg-sky-600 text-white' : 'bg-rose-600 text-white'
+                            : side === 'father' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'
+                        }">${slot.shortLabel}</span>
+                        <input type="text" data-legacy-name-slot="${slot.id}" value="${escapeHtml(d.name)}" maxlength="24" placeholder="${isParent ? '친부모 이름 (선택)' : '조부모 이름 (선택)'}" class="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-sky-400 rounded px-1.5 py-0.5" />
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[10px] font-bold text-slate-500">★${slotStars}</span>
+                        <button type="button" data-edit-legacy-slot="${slot.id}" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer">
+                          <i data-lucide="plus" class="w-2.5 h-2.5"></i>
+                          백인자
+                        </button>
+                      </div>
+                    </div>
+                    ${entries.length > 0 ? `
+                      <div class="flex flex-wrap gap-1">
+                        ${entries.map(([sk, st]) => {
+                          const sumRec = legacySummary.get(sk);
+                          const isSat = sumRec && sumRec.satisfied;
+                          return `
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border ${
+                              isSat
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                : 'bg-sky-50 text-sky-900 border-sky-200'
+                            }">
+                              <span>${escapeHtml(sk)}</span>
+                              <button type="button" data-cycle-legacy-slot="${slot.id}" data-cycle-legacy-skill="${escapeHtml(sk)}" class="font-extrabold text-amber-600 hover:text-amber-800 cursor-pointer" title="클릭해서 별 수 변경 (1→2→3)">★${st}</button>
+                              <button type="button" data-remove-legacy-slot="${slot.id}" data-remove-legacy-skill="${escapeHtml(sk)}" class="text-slate-400 hover:text-rose-600 cursor-pointer" aria-label="${escapeHtml(sk)} 제거">
+                                <i data-lucide="x" class="w-2.5 h-2.5"></i>
+                              </button>
+                            </span>`;
+                        }).join('')}
+                      </div>` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      };
+
+      document.getElementById('legacyPedigreeGrid').innerHTML =
+        renderSideCol('father', '부계 (부 + 조부1 + 조모1)', 'bg-sky-100 text-sky-900', 'border-sky-200/90') +
+        renderSideCol('mother', '모계 (모 + 조부2 + 조모2)', 'bg-rose-100 text-rose-900', 'border-rose-200/90');
+
+      // Render skill-by-skill star totals & opposite-side deficit
+      const totalsBox = document.getElementById('legacyStarTotalsBox');
+      const totalsList = document.getElementById('legacyStarTotalsList');
+      if (legacySummary.size === 0) {
+        totalsBox.classList.add('hidden');
+        totalsList.innerHTML = '';
+      } else {
+        totalsBox.classList.remove('hidden');
+        const rows = [...legacySummary.entries()].sort((a, b) => {
+          if (a[1].satisfied !== b[1].satisfied) return a[1].satisfied ? -1 : 1;
+          if (b[1].totalStars !== a[1].totalStars) return b[1].totalStars - a[1].totalStars;
+          return a[0].localeCompare(b[0], 'ko');
+        });
+        totalsList.innerHTML = rows.map(([sk, rec]) => {
+          const isTarget = state.targetSkills.has(sk);
+          const statusTag = rec.satisfied
+            ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-600 text-white">${isTarget ? '충족·목표제외' : '기준 충족'}</span>`
+            : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★${rec.remaining} 더 필요</span>`;
+          return `
+            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
+              rec.satisfied ? 'bg-emerald-50/80 border-emerald-200' : 'bg-slate-50 border-slate-200'
+            }">
+              <span class="font-bold text-slate-900">${escapeHtml(sk)}</span>
+              <span class="text-[10px] font-semibold text-sky-700">부계 ★${rec.fatherStars}</span>
+              <span class="text-[10px] text-slate-300">+</span>
+              <span class="text-[10px] font-semibold text-rose-700">모계 ★${rec.motherStars}</span>
+              <span class="text-[10px] font-extrabold text-slate-800">= ★${rec.totalStars}</span>
+              ${statusTag}
+            </div>`;
+        }).join('');
+      }
     }
 
     function toggleExcludeCard(cardId) {
@@ -1338,6 +1737,7 @@
         activePreset: state.activePreset,
         excludeCardIds: [...state.excludeCardIds],
         excludeScope: state.excludeScope,
+        legacy: JSON.parse(JSON.stringify(state.legacy)),
         unownedCardIds: [...state.unownedCardIds],
         summary: `${deckCards.length}장 · 목표 ${covered}/${effTargets.size} · 레보 ${raceBonus}%`,
         savedAt: new Date().toLocaleDateString('ko-KR')
@@ -1359,6 +1759,7 @@
       state.activePreset = b.activePreset || null;
       state.excludeCardIds = (b.excludeCardIds || []).filter(id => validIds.has(id));
       state.excludeScope = b.excludeScope === 'hint' ? 'hint' : 'all';
+      if (b.legacy) state.legacy = normalizeLegacyState(b.legacy);
       state.unownedCardIds = (b.unownedCardIds || []).filter(id => validIds.has(id));
       saveState();
       renderAll();
@@ -1649,6 +2050,9 @@
           </span>`;
       }).join('');
 
+      // Render Legacy White Sparks Pedigree Bar
+      renderLegacySection();
+
       // Render Saved Builds Bar
       const savedBar = document.getElementById('savedBuildsBar');
       savedBar.classList.toggle('hidden', state.savedBuilds.length === 0);
@@ -1790,16 +2194,27 @@
       }
 
       const excludedMap = getExcludedSkillMap();
+      const legacySummary = getLegacySkillSummary();
+      const legacyTh = state.legacy.threshold || 3;
       listEl.innerHTML = allSkills.map(sk => {
         const selected = state.targetSkills.has(sk.name);
         const excludedBy = excludedMap.get(sk.name);
-        const isExcluded = Boolean(excludedBy);
+        const legacyRec = legacySummary.get(sk.name);
+        const isLegacySatisfied = Boolean(legacyRec && legacyRec.satisfied);
+        const isExcluded = Boolean(excludedBy) || isLegacySatisfied;
         const catCls = CAT_BADGE[sk.cat] || 'bg-slate-50 text-slate-600 border-slate-200';
-        const rowCls = isExcluded
+        const rowCls = excludedBy
           ? 'bg-amber-50/50 border-amber-200/80 opacity-75'
+          : isLegacySatisfied
+          ? 'bg-sky-50/60 border-sky-200/90 opacity-80'
           : selected
           ? 'bg-emerald-50/90 border-emerald-300'
           : 'bg-white border-slate-200/80 hover:bg-slate-50';
+        const legacyBadge = legacyRec
+          ? isLegacySatisfied
+            ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 text-sky-800 border border-sky-300">계승 충족 ★${legacyRec.totalStars} (제외)</span>`
+            : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200">계승 ★${legacyRec.totalStars}/${legacyTh} (★${legacyRec.remaining} 필요)</span>`
+          : '';
         return `
           <button type="button" data-toggle-skill="${escapeHtml(sk.name)}" class="w-full text-left px-2.5 py-2 rounded-xl border transition-colors flex items-start justify-between gap-2 cursor-pointer ${rowCls}">
             <div class="min-w-0">
@@ -1807,14 +2222,21 @@
                 <span class="text-xs font-bold ${isExcluded ? 'line-through text-slate-400' : selected ? 'text-emerald-900' : 'text-slate-800'}">${escapeHtml(sk.name)}</span>
                 <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border ${catCls}">${escapeHtml(sk.cat)}</span>
                 ${sk.rare ? '<span class="px-1 rounded text-[9px] font-bold bg-amber-100 text-amber-800">레어</span>' : ''}
-                ${isExcluded ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">본육성 제외 (${escapeHtml(excludedBy[0])}${excludedBy.length > 1 ? ' 외' : ''})</span>` : ''}
+                ${excludedBy ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300">본육성 제외 (${escapeHtml(excludedBy[0])}${excludedBy.length > 1 ? ' 외' : ''})</span>` : ''}
+                ${legacyBadge}
               </div>
               <div class="text-[10px] text-slate-500 mt-0.5 truncate">${escapeHtml(sk.cond)} · ${sk.pt}pt</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
               <span class="text-[10px] font-semibold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">${sk.count}장</span>
               <span class="w-4 h-4 rounded-md border flex items-center justify-center ${
-                isExcluded ? 'bg-amber-200 border-amber-300 text-amber-800' : selected ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'
+                excludedBy
+                  ? 'bg-amber-200 border-amber-300 text-amber-800'
+                  : isLegacySatisfied
+                  ? 'bg-sky-200 border-sky-300 text-sky-800'
+                  : selected
+                  ? 'bg-emerald-600 border-emerald-600 text-white'
+                  : 'border-slate-300 bg-white'
               }">
                 ${isExcluded ? '<i data-lucide="minus" class="w-3 h-3"></i>' : selected ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
               </span>
@@ -2473,6 +2895,109 @@
         if (!btn) return;
         toggleUnownedCard(btn.dataset.restoreUnowned);
       });
+      // Legacy (Parents & Grandparents) White Sparks bar & modal
+      document.getElementById('legacyThresholdSelect').addEventListener('change', e => {
+        state.legacy.threshold = Math.max(1, Math.min(18, Number(e.target.value) || 3));
+        saveState();
+        renderAll();
+        showToast(`계승 백인자 자동 제외 기준을 합산 ★${state.legacy.threshold} 이상으로 변경했습니다.`);
+      });
+
+      document.getElementById('toggleLegacyPanelBtn').addEventListener('click', () => {
+        state.legacy.panelOpen = !state.legacy.panelOpen;
+        saveState();
+        renderLegacySection();
+        if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('clearLegacyBtn').addEventListener('click', () => {
+        const keepTh = state.legacy.threshold;
+        const keepOpen = state.legacy.panelOpen;
+        state.legacy = createDefaultLegacyState();
+        state.legacy.threshold = keepTh;
+        state.legacy.panelOpen = keepOpen;
+        saveState();
+        renderAll();
+        showToast('부모·조부모 계승 백인자를 초기화했습니다.');
+      });
+
+      document.getElementById('purgeLegacyTargetsBtn').addEventListener('click', () => {
+        const legacySummary = getLegacySkillSummary();
+        let removed = 0;
+        [...state.targetSkills].forEach(sk => {
+          const rec = legacySummary.get(sk);
+          if (rec && rec.satisfied) {
+            state.targetSkills.delete(sk);
+            removed++;
+          }
+        });
+        if (removed > 0) {
+          state.activePreset = null;
+          saveState();
+          renderAll();
+          showToast(`계승 별 기준(★${state.legacy.threshold})을 충족한 목표 스킬 ${removed}개를 영구 삭제했습니다.`, 'success');
+        }
+      });
+
+      document.getElementById('legacyPedigreeGrid').addEventListener('click', e => {
+        const editBtn = e.target.closest('[data-edit-legacy-slot]');
+        if (editBtn) {
+          openLegacySkillModal(editBtn.dataset.editLegacySlot);
+          return;
+        }
+        const cycleBtn = e.target.closest('[data-cycle-legacy-slot]');
+        if (cycleBtn) {
+          cycleLegacySlotSkillStar(cycleBtn.dataset.cycleLegacySlot, cycleBtn.dataset.cycleLegacySkill);
+          return;
+        }
+        const remBtn = e.target.closest('[data-remove-legacy-slot]');
+        if (remBtn) {
+          setLegacySlotSkill(remBtn.dataset.removeLegacySlot, remBtn.dataset.removeLegacySkill, 0);
+        }
+      });
+
+      document.getElementById('legacyPedigreeGrid').addEventListener('input', e => {
+        const inp = e.target.closest('[data-legacy-name-slot]');
+        if (!inp) return;
+        const slotId = inp.dataset.legacyNameSlot;
+        if (state.legacy.slots[slotId]) {
+          state.legacy.slots[slotId].name = inp.value.slice(0, 24);
+          saveState();
+        }
+      });
+
+      const legacyModal = document.getElementById('legacySkillModal');
+      const closeLegacyModal = () => {
+        legacyModal.classList.add('hidden');
+        legacyModalState.slotId = null;
+      };
+      document.getElementById('closeLegacyModalBtn').addEventListener('click', closeLegacyModal);
+      document.getElementById('doneLegacyModalBtn').addEventListener('click', closeLegacyModal);
+      legacyModal.addEventListener('click', e => { if (e.target === legacyModal) closeLegacyModal(); });
+
+      document.getElementById('legacyModalSearchInput').addEventListener('input', e => {
+        legacyModalState.search = e.target.value;
+        renderLegacySkillModalList();
+      });
+      document.getElementById('legacyModalTargetOnly').addEventListener('change', e => {
+        legacyModalState.targetOnly = e.target.checked;
+        renderLegacySkillModalList();
+      });
+      document.getElementById('legacyModalClearSlotBtn').addEventListener('click', () => {
+        const slotId = legacyModalState.slotId;
+        if (!slotId || !state.legacy.slots[slotId]) return;
+        state.legacy.slots[slotId].skills = {};
+        saveState();
+        renderAll();
+        renderLegacySkillModalList();
+        showToast('선택한 개체의 백인자를 모두 비웠습니다.');
+      });
+      document.getElementById('legacyModalSkillList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-set-legacy-skill]');
+        if (!btn || !legacyModalState.slotId) return;
+        setLegacySlotSkill(legacyModalState.slotId, btn.dataset.setLegacySkill, Number(btn.dataset.setLegacyStars));
+      });
+
       document.getElementById('clearUnownedBtn').addEventListener('click', () => {
         if (state.unownedCardIds.length === 0) return;
         state.unownedCardIds = [];
@@ -2509,6 +3034,7 @@
         state.lockedIds.clear();
         state.excludeCardIds = [];
         state.excludeScope = 'all';
+        state.legacy = createDefaultLegacyState();
         state.unownedCardIds = [];
         state.savedBuilds = [];
         state.customSkillMeta = {};
