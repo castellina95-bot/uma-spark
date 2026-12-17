@@ -1934,13 +1934,15 @@
     }
 
     function toggleLockCard(cardId) {
-      if (state.lockedIds.has(cardId)) {
+      const wasLocked = state.lockedIds.has(cardId);
+      if (wasLocked) {
         state.lockedIds.delete(cardId);
       } else {
         state.lockedIds.add(cardId);
       }
       saveState();
       renderDeckSection();
+      if (window.lucide) lucide.createIcons();
     }
 
     function pickNextBestCard(currentDeckIds) {
@@ -2889,6 +2891,7 @@
         document.getElementById('filterDistance').value = '전체';
         document.getElementById('filterStyle').value = '전체';
         renderCardExplorer();
+        if (window.lucide) lucide.createIcons();
         showToast(`'${sk}' 보유 카드를 검색했습니다.`);
       });
 
@@ -2896,6 +2899,7 @@
       document.getElementById('toggleDeckSkillsBtn').addEventListener('click', () => {
         state.deckSkillsOpen = !state.deckSkillsOpen;
         renderDeckSection();
+        if (window.lucide) lucide.createIcons();
       });
       document.getElementById('deckSkillFilterTabs').addEventListener('click', e => {
         const btn = e.target.closest('[data-deck-skill-tab]');
@@ -2908,6 +2912,7 @@
           }`;
         });
         renderDeckSection();
+        if (window.lucide) lucide.createIcons();
       });
 
       // Presets (apply / delete / add / restore)
