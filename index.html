@@ -131,13 +131,20 @@
             <span id="legacySummaryBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">총 ★0 · 충족 제외 0개</span>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <select id="legacyThresholdSelect" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-sky-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500" title="부모·조부모 합산 별 수가 이 기준 이상이면 목표 스킬에서 자동 제외됩니다">
-              <option value="1">합산 1★ 이상 제외</option>
-              <option value="2">합산 2★ 이상 제외</option>
-              <option value="3" selected>합산 3★ 이상 제외</option>
-              <option value="4">합산 4★ 이상 제외</option>
-              <option value="6">합산 6★ 이상 제외</option>
-              <option value="9">합산 9★ 이상 제외</option>
+            <select id="legacyAffinitySelect" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-sky-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500" title="G1작 반영 상성 구간 (친부모 가중 ×2 / 조부모 ×1)">
+              <option value="high_g1" selected>고상성 + G1작 (기본)</option>
+              <option value="mid_g1">중상성 + G1작</option>
+              <option value="low_g1">저상성 + G1작</option>
+            </select>
+            <select id="legacyThresholdSelect" class="px-2 py-1 text-[11px] font-semibold rounded-lg border border-sky-200 bg-white text-slate-700 focus:outline-none focus:border-sky-500" title="1판당(계승 2회) 예상 계승률 또는 합산 별 수가 이 기준 이상이면 목표 스킬에서 자동 제외됩니다">
+              <option value="prob:40">계승률 40%+ 제외 (패시브·보조)</option>
+              <option value="prob:55" selected>계승률 55%+ 제외 (일반 속도기)</option>
+              <option value="prob:70">계승률 70%+ 제외 (핵심 스킬)</option>
+              <option value="prob:75">계승률 75%+ 제외 (필수 가속기)</option>
+              <option value="stars:3">단순 합산 3★ 이상 제외</option>
+              <option value="stars:4">단순 합산 4★ 이상 제외</option>
+              <option value="stars:6">단순 합산 6★ 이상 제외</option>
+              <option value="stars:9">단순 합산 9★ 이상 제외</option>
             </select>
             <button id="purgeLegacyTargetsBtn" type="button" class="hidden px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer">
               충족 목표 영구 삭제
@@ -156,7 +163,7 @@
           <div id="legacyPedigreeGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
           <div id="legacyStarTotalsBox" class="hidden bg-white/90 rounded-lg border border-sky-200/80 p-2.5 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-[11px] font-bold text-slate-700">스킬별 별 합산 &amp; 반대쪽 필요 별 수</span>
+              <span class="text-[11px] font-bold text-slate-700">스킬별 가중 별 합산 · 1판당(계승 2회) 예상 계승률 &amp; 추가 필요치</span>
               <span id="legacyThresholdHint" class="text-[10px] text-slate-500">기준 3★ 이상 충족 시 자동 제외</span>
             </div>
             <div id="legacyStarTotalsList" class="flex flex-wrap gap-1.5"></div>
@@ -701,25 +708,48 @@
     };
 
     const LEGACY_SLOTS = [
-      { id: 'father', side: 'father', role: 'parent', label: '부 (친부모 1)', shortLabel: '부' },
-      { id: 'gf1', side: 'father', role: 'grandparent', label: '조부 1 (부측)', shortLabel: '조부1' },
-      { id: 'gm1', side: 'father', role: 'grandparent', label: '조모 1 (부측)', shortLabel: '조모1' },
-      { id: 'mother', side: 'mother', role: 'parent', label: '모 (친부모 2)', shortLabel: '모' },
-      { id: 'gf2', side: 'mother', role: 'grandparent', label: '조부 2 (모측)', shortLabel: '조부2' },
-      { id: 'gm2', side: 'mother', role: 'grandparent', label: '조모 2 (모측)', shortLabel: '조모2' }
+      { id: 'father', side: 'father', role: 'parent', weight: 2, label: '부 (친부모 1)', shortLabel: '부' },
+      { id: 'gf1', side: 'father', role: 'grandparent', weight: 1, label: '조부 1 (부측)', shortLabel: '조부1' },
+      { id: 'gm1', side: 'father', role: 'grandparent', weight: 1, label: '조모 1 (부측)', shortLabel: '조모1' },
+      { id: 'mother', side: 'mother', role: 'parent', weight: 2, label: '모 (친부모 2)', shortLabel: '모' },
+      { id: 'gf2', side: 'mother', role: 'grandparent', weight: 1, label: '조부 2 (모측)', shortLabel: '조부2' },
+      { id: 'gm2', side: 'mother', role: 'grandparent', weight: 1, label: '조모 2 (모측)', shortLabel: '조모2' }
     ];
+
+    // Base single-inspiration white spark rate: ★1=3%, ★2=6%, ★3=9%
+    // Multiplied by (1 + (common G1 wins*3 + affinity)/100); parent is ~2x grandparent
+    const LEGACY_AFFINITY_PRESETS = {
+      high_g1: { label: '고상성 + G1작', parentMult: 3.8, gpMult: 1.9 },
+      mid_g1:  { label: '중상성 + G1작', parentMult: 3.0, gpMult: 1.5 },
+      low_g1:  { label: '저상성 + G1작', parentMult: 2.2, gpMult: 1.1 }
+    };
 
     function createDefaultLegacyState() {
       const slots = {};
       LEGACY_SLOTS.forEach(s => { slots[s.id] = { name: '', skills: {} }; });
-      return { threshold: 3, panelOpen: true, slots };
+      return {
+        thresholdMode: 'prob',
+        probThreshold: 55,
+        threshold: 3,
+        affinity: 'high_g1',
+        panelOpen: true,
+        slots
+      };
     }
 
     function normalizeLegacyState(raw) {
       const base = createDefaultLegacyState();
       if (!raw || typeof raw !== 'object') return base;
+      if (raw.thresholdMode === 'prob' || raw.thresholdMode === 'stars') {
+        base.thresholdMode = raw.thresholdMode;
+      }
+      const pTh = Number(raw.probThreshold);
+      if (Number.isFinite(pTh) && pTh >= 10 && pTh <= 99) base.probThreshold = pTh;
       const th = Number(raw.threshold);
       if (Number.isFinite(th) && th >= 1 && th <= 18) base.threshold = th;
+      if (raw.affinity && LEGACY_AFFINITY_PRESETS[raw.affinity]) {
+        base.affinity = raw.affinity;
+      }
       if (typeof raw.panelOpen === 'boolean') base.panelOpen = raw.panelOpen;
       if (raw.slots && typeof raw.slots === 'object') {
         LEGACY_SLOTS.forEach(s => {
@@ -922,33 +952,106 @@
       return map;
     }
 
+    function calcLegacyNeedText(missOnce, targetProbPct, preset, usedSlots) {
+      const targetMissOnce = Math.sqrt(Math.max(0.0001, 1 - targetProbPct / 100));
+      if (missOnce <= targetMissOnce) return '';
+      const hasOpenParent = !usedSlots.has('father') || !usedSlots.has('mother');
+      const openGpCount = ['gf1', 'gm1', 'gf2', 'gm2'].filter(id => !usedSlots.has(id)).length;
+      const openSideLabel = (!usedSlots.has('mother') && usedSlots.has('father'))
+        ? '모'
+        : (!usedSlots.has('father') && usedSlots.has('mother'))
+          ? '부'
+          : '친부모';
+
+      // Check single grandparent ★1~★3 first if small gap
+      if (openGpCount > 0) {
+        for (let st = 1; st <= 3; st++) {
+          const p = Math.min(0.95, 0.03 * st * preset.gpMult);
+          if (missOnce * (1 - p) <= targetMissOnce) {
+            return `조부모 ★${st} 추가 시 충족`;
+          }
+        }
+      }
+      // Check single parent ★1~★3
+      if (hasOpenParent) {
+        for (let st = 1; st <= 3; st++) {
+          const p = Math.min(0.95, 0.03 * st * preset.parentMult);
+          if (missOnce * (1 - p) <= targetMissOnce) {
+            return `${openSideLabel} ★${st} 추가 시 충족`;
+          }
+        }
+      }
+      // Check parent ★3 + grandparent ★1~★3
+      if (hasOpenParent && openGpCount > 0) {
+        const pPar3 = Math.min(0.95, 0.09 * preset.parentMult);
+        for (let st = 1; st <= 3; st++) {
+          const pGp = Math.min(0.95, 0.03 * st * preset.gpMult);
+          if (missOnce * (1 - pPar3) * (1 - pGp) <= targetMissOnce) {
+            return `${openSideLabel} ★3 + 조 ★${st} 필요`;
+          }
+        }
+      }
+      return `목표 ${targetProbPct}% 미달`;
+    }
+
     function getLegacySkillSummary() {
       const map = new Map();
+      const mode = state.legacy.thresholdMode || 'prob';
       const th = state.legacy.threshold || 3;
+      const probTh = state.legacy.probThreshold || 55;
+      const preset = LEGACY_AFFINITY_PRESETS[state.legacy.affinity] || LEGACY_AFFINITY_PRESETS.high_g1;
+
       LEGACY_SLOTS.forEach(slot => {
         const slotData = state.legacy.slots[slot.id] || { name: '', skills: {} };
+        const mult = slot.role === 'parent' ? preset.parentMult : preset.gpMult;
         Object.entries(slotData.skills || {}).forEach(([sk, stars]) => {
           const st = Math.max(1, Math.min(3, Number(stars) || 0));
           if (!st) return;
           if (!map.has(sk)) {
-            map.set(sk, { totalStars: 0, fatherStars: 0, motherStars: 0, remaining: th, satisfied: false, entries: [] });
+            map.set(sk, {
+              totalStars: 0,
+              weightedStars: 0,
+              fatherStars: 0,
+              motherStars: 0,
+              missOnce: 1,
+              probPct: 0,
+              remaining: th,
+              needText: '',
+              satisfied: false,
+              usedSlots: new Set(),
+              entries: []
+            });
           }
           const rec = map.get(sk);
           rec.totalStars += st;
+          rec.weightedStars += st * slot.weight;
           if (slot.side === 'father') rec.fatherStars += st;
           else rec.motherStars += st;
+          const singleRate = Math.min(0.95, 0.03 * st * mult);
+          rec.missOnce *= (1 - singleRate);
+          rec.usedSlots.add(slot.id);
           rec.entries.push({
             slotId: slot.id,
             shortLabel: slot.shortLabel,
+            role: slot.role,
             name: slotData.name || '',
             side: slot.side,
             stars: st
           });
         });
       });
+
       map.forEach(rec => {
+        const prob2 = 1 - (rec.missOnce * rec.missOnce);
+        rec.probPct = Math.round(prob2 * 100);
         rec.remaining = Math.max(0, th - rec.totalStars);
-        rec.satisfied = rec.totalStars >= th;
+        if (mode === 'prob') {
+          rec.satisfied = rec.probPct >= probTh;
+          rec.needText = rec.satisfied ? '' : calcLegacyNeedText(rec.missOnce, probTh, preset, rec.usedSlots);
+        } else {
+          rec.satisfied = rec.totalStars >= th;
+          rec.needText = rec.satisfied ? '' : `★${rec.remaining} 더 필요`;
+        }
       });
       return map;
     }
@@ -1054,9 +1157,9 @@
                 <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold border ${catCls}">${escapeHtml(sk.cat)}</span>
                 ${sk.count === 0 ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">${escapeHtml(sk.origin || '육성·시나리오')}</span>` : ''}
                 ${totalStars > 0
-                  ? remaining === 0
-                    ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">합계 ★${totalStars} (기준 충족)</span>`
-                    : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-100 text-sky-800">합계 ★${totalStars}/${th} (★${remaining} 부족)</span>`
+                  ? summary && summary.satisfied
+                    ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">예상 ${summary.probPct}% · ★${totalStars} (기준 충족)</span>`
+                    : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-sky-100 text-sky-800">예상 ${summary ? summary.probPct : 0}% · ★${totalStars} (${summary && summary.needText ? summary.needText : `★${remaining} 부족`})</span>`
                   : ''}
               </div>
               <div class="text-[10px] text-slate-500 mt-0.5 truncate">
@@ -1103,9 +1206,17 @@
         return rec && rec.satisfied;
       });
 
+      const mode = state.legacy.thresholdMode || 'prob';
+      const probTh = state.legacy.probThreshold || 55;
+      const affinityKey = state.legacy.affinity || 'high_g1';
+      const affinityPreset = LEGACY_AFFINITY_PRESETS[affinityKey] || LEGACY_AFFINITY_PRESETS.high_g1;
       document.getElementById('legacySummaryBadge').textContent = `총 ★${totalStarsAll} (${totalEntriesAll}개) · 목표 충족 제외 ${satisfiedTargetSkills.length}개`;
-      document.getElementById('legacyThresholdSelect').value = String(th);
-      document.getElementById('legacyThresholdHint').textContent = `합산 ★${th} 이상 충족 시 목표 백인자에서 자동 제외 · 칩의 ★을 누르면 별 수(1→2→3) 변경`;
+      const affEl = document.getElementById('legacyAffinitySelect');
+      if (affEl) affEl.value = affinityKey;
+      document.getElementById('legacyThresholdSelect').value = mode === 'prob' ? `prob:${probTh}` : `stars:${th}`;
+      document.getElementById('legacyThresholdHint').textContent = mode === 'prob'
+        ? `${affinityPreset.label} 기준 · 친부모(×2)·조부모(×1) 반영 1판당(계승 2회) ${probTh}%+ 시 자동 제외`
+        : `단순 합산 ★${th} 이상 충족 시 자동 제외 · 1판당 계승률은 ${affinityPreset.label} 기준`;
       document.getElementById('purgeLegacyTargetsBtn').classList.toggle('hidden', satisfiedTargetSkills.length === 0);
       document.getElementById('clearLegacyBtn').classList.toggle('hidden', totalEntriesAll === 0 && !hasAnyName);
 
@@ -1138,7 +1249,7 @@
                           isParent
                             ? side === 'father' ? 'bg-sky-600 text-white' : 'bg-rose-600 text-white'
                             : side === 'father' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'
-                        }">${slot.shortLabel}</span>
+                        }" title="${isParent ? '친부모는 조부모 대비 계승률 약 2배' : '조부모 가중치 ×1'}">${slot.shortLabel} ${isParent ? '×2' : '×1'}</span>
                         <input type="text" data-legacy-name-slot="${slot.id}" value="${escapeHtml(d.name)}" maxlength="24" placeholder="${isParent ? '친부모 이름 (선택)' : '조부모 이름 (선택)'}" class="min-w-0 flex-1 bg-transparent text-[11px] font-semibold text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-sky-400 rounded px-1.5 py-0.5" />
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
@@ -1188,23 +1299,30 @@
         totalsBox.classList.remove('hidden');
         const rows = [...legacySummary.entries()].sort((a, b) => {
           if (a[1].satisfied !== b[1].satisfied) return a[1].satisfied ? -1 : 1;
+          if (b[1].probPct !== a[1].probPct) return b[1].probPct - a[1].probPct;
           if (b[1].totalStars !== a[1].totalStars) return b[1].totalStars - a[1].totalStars;
           return a[0].localeCompare(b[0], 'ko');
         });
         totalsList.innerHTML = rows.map(([sk, rec]) => {
           const isTarget = state.targetSkills.has(sk);
+          const probColor = rec.probPct >= 75
+            ? 'bg-emerald-100 text-emerald-800'
+            : rec.probPct >= 55
+              ? 'bg-sky-100 text-sky-800'
+              : 'bg-slate-200/80 text-slate-700';
           const statusTag = rec.satisfied
             ? `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-600 text-white">${isTarget ? '충족·목표제외' : '기준 충족'}</span>`
-            : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">★${rec.remaining} 더 필요</span>`;
+            : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 text-amber-800">${escapeHtml(rec.needText || `★${rec.remaining} 더 필요`)}</span>`;
           return `
-            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
+            <div class="inline-flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
               rec.satisfied ? 'bg-emerald-50/80 border-emerald-200' : 'bg-slate-50 border-slate-200'
             }">
               <span class="font-bold text-slate-900">${escapeHtml(sk)}</span>
-              <span class="text-[10px] font-semibold text-sky-700">부계 ★${rec.fatherStars}</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-extrabold ${probColor}" title="1판당(계승 2회) 예상 계승률 · 가중치 환산 ${rec.weightedStars}pt">예상 ${rec.probPct}%</span>
+              <span class="text-[10px] font-semibold text-sky-700">부 ★${rec.fatherStars}</span>
               <span class="text-[10px] text-slate-300">+</span>
-              <span class="text-[10px] font-semibold text-rose-700">모계 ★${rec.motherStars}</span>
-              <span class="text-[10px] font-extrabold text-slate-800">= ★${rec.totalStars}</span>
+              <span class="text-[10px] font-semibold text-rose-700">모 ★${rec.motherStars}</span>
+              <span class="text-[10px] font-bold text-slate-600">(총 ★${rec.totalStars})</span>
               ${statusTag}
             </div>`;
         }).join('');
@@ -2911,11 +3029,31 @@
         toggleUnownedCard(btn.dataset.restoreUnowned);
       });
       // Legacy (Parents & Grandparents) White Sparks bar & modal
+      document.getElementById('legacyAffinitySelect').addEventListener('change', e => {
+        const val = e.target.value;
+        if (LEGACY_AFFINITY_PRESETS[val]) {
+          state.legacy.affinity = val;
+          saveState();
+          renderAll();
+          showToast(`계승 확률 기준을 '${LEGACY_AFFINITY_PRESETS[val].label}'으로 변경했습니다.`);
+        }
+      });
+
       document.getElementById('legacyThresholdSelect').addEventListener('change', e => {
-        state.legacy.threshold = Math.max(1, Math.min(18, Number(e.target.value) || 3));
-        saveState();
-        renderAll();
-        showToast(`계승 백인자 자동 제외 기준을 합산 ★${state.legacy.threshold} 이상으로 변경했습니다.`);
+        const rawVal = String(e.target.value || 'prob:55');
+        if (rawVal.startsWith('prob:')) {
+          state.legacy.thresholdMode = 'prob';
+          state.legacy.probThreshold = Math.max(10, Math.min(99, Number(rawVal.slice(5)) || 55));
+          saveState();
+          renderAll();
+          showToast(`계승 백인자 자동 제외 기준을 1판당 계승률 ${state.legacy.probThreshold}% 이상으로 변경했습니다.`);
+        } else {
+          state.legacy.thresholdMode = 'stars';
+          state.legacy.threshold = Math.max(1, Math.min(18, Number(rawVal.replace('stars:', '')) || 3));
+          saveState();
+          renderAll();
+          showToast(`계승 백인자 자동 제외 기준을 단순 합산 ★${state.legacy.threshold} 이상으로 변경했습니다.`);
+        }
       });
 
       document.getElementById('toggleLegacyPanelBtn').addEventListener('click', () => {
