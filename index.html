@@ -1341,6 +1341,7 @@
 
     function renderLegacySection() {
       const legacySummary = getLegacySkillSummary();
+      const excludedSkillMap = getExcludedSkillMap();
       const th = state.legacy.threshold || 3;
 
       let totalStarsAll = 0;
@@ -1356,6 +1357,7 @@
       });
 
       const satisfiedTargetSkills = [...state.targetSkills].filter(sk => {
+        if (excludedSkillMap.has(sk)) return false;
         const rec = legacySummary.get(sk);
         return rec && rec.satisfied;
       });
@@ -1462,15 +1464,27 @@
         renderSideCol('father', '부계 (부 + 조부1 + 조모1)', 'bg-sky-100 text-sky-900', 'border-sky-200/90') +
         renderSideCol('mother', '모계 (모 + 조부2 + 조모2)', 'bg-rose-100 text-rose-900', 'border-rose-200/90');
 
-      // Render skill-by-skill star totals & opposite-side deficit
+      // Render skill-by-skill star totals & opposite-side deficit (excluding skills already covered by 본육성 사용 카드)
       const totalsBox = document.getElementById('legacyStarTotalsBox');
       const totalsList = document.getElementById('legacyStarTotalsList');
-      if (legacySummary.size === 0) {
+      const allLegacyEntries = [...legacySummary.entries()];
+      const filteredLegacyEntries = allLegacyEntries.filter(([sk]) => !excludedSkillMap.has(sk));
+      const skippedMainCount = allLegacyEntries.length - filteredLegacyEntries.length;
+
+      if (skippedMainCount > 0) {
+        const hintEl = document.getElementById('legacyThresholdHint');
+        hintEl.textContent += ` · 본육성 확보 ${skippedMainCount}종 제외됨`;
+      }
+
+      if (allLegacyEntries.length === 0) {
         totalsBox.classList.add('hidden');
         totalsList.innerHTML = '';
+      } else if (filteredLegacyEntries.length === 0) {
+        totalsBox.classList.remove('hidden');
+        totalsList.innerHTML = `<span class="text-[11px] text-slate-400">등록된 계승 스킬 ${skippedMainCount}종이 모두 본 육성 사용 카드에서 획득 가능해 목록에서 제외되었습니다.</span>`;
       } else {
         totalsBox.classList.remove('hidden');
-        const rows = [...legacySummary.entries()].sort((a, b) => {
+        const rows = filteredLegacyEntries.sort((a, b) => {
           if (a[1].satisfied !== b[1].satisfied) return a[1].satisfied ? -1 : 1;
           if (b[1].probPct !== a[1].probPct) return b[1].probPct - a[1].probPct;
           if (b[1].totalStars !== a[1].totalStars) return b[1].totalStars - a[1].totalStars;
