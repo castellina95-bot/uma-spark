@@ -160,6 +160,23 @@
         </div>
 
         <div id="legacyPanelBody" class="space-y-2.5">
+          <!-- Legacy Presets Bar -->
+          <div id="legacyPresetsBar" class="bg-white/85 rounded-lg border border-sky-200/80 px-2.5 py-2 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-sky-900">
+                  <i data-lucide="bookmark" class="w-3 h-3 text-sky-600"></i>
+                  <span>계승 백인자 프리셋</span>
+                </span>
+                <span id="legacyPresetsCountBadge" class="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-sky-100 text-sky-800">0개</span>
+              </div>
+              <button id="openSaveLegacyPresetBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-sky-600 text-white hover:bg-sky-700 transition-colors cursor-pointer">
+                <i data-lucide="bookmark-plus" class="w-3 h-3"></i>
+                <span>현재 계승 저장</span>
+              </button>
+            </div>
+            <div id="legacyPresetsList" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
           <div id="legacyPedigreeGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-2.5"></div>
           <div id="legacyStarTotalsBox" class="hidden bg-white/90 rounded-lg border border-sky-200/80 p-2.5 space-y-1.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -644,6 +661,29 @@
     </div>
   </div>
 
+  <!-- Save Legacy Preset Modal -->
+  <div id="saveLegacyPresetModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold text-slate-900">계승 백인자 프리셋 저장</h3>
+        <button id="closeSaveLegacyPresetModalBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div>
+          <label for="saveLegacyPresetNameInput" class="block text-xs font-bold text-slate-700 mb-1">프리셋 이름</label>
+          <input id="saveLegacyPresetNameInput" type="text" maxlength="40" placeholder="예: 교토 중거리 선입 부모세트" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+        </div>
+        <div id="saveLegacyPresetPreview" class="rounded-xl bg-sky-50/70 border border-sky-200/80 p-3 text-[11px] text-slate-700 space-y-1"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button id="cancelSaveLegacyPresetBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200/60 cursor-pointer">취소</button>
+        <button id="confirmSaveLegacyPresetBtn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white hover:bg-sky-700 cursor-pointer">저장</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -778,6 +818,7 @@
       excludeCardIds: [],
       excludeScope: 'all',
       legacy: createDefaultLegacyState(),
+      legacyPresets: [],
       unownedCardIds: [],
       savedBuilds: [],
       customSkillMeta: {},
@@ -809,6 +850,7 @@
           excludeCardIds: state.excludeCardIds,
           excludeScope: state.excludeScope,
           legacy: state.legacy,
+          legacyPresets: state.legacyPresets,
           unownedCardIds: state.unownedCardIds,
           savedBuilds: state.savedBuilds,
           customSkillMeta: state.customSkillMeta,
@@ -854,6 +896,16 @@
         }
         if (parsed.legacy) {
           state.legacy = normalizeLegacyState(parsed.legacy);
+        }
+        if (Array.isArray(parsed.legacyPresets)) {
+          state.legacyPresets = parsed.legacyPresets
+            .filter(p => p && typeof p.name === 'string' && p.legacy)
+            .map(p => ({
+              id: String(p.id || `lp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+              name: p.name.trim(),
+              summary: typeof p.summary === 'string' ? p.summary : '',
+              legacy: normalizeLegacyState(p.legacy)
+            }));
         }
         if (Array.isArray(parsed.unownedCardIds)) {
           state.unownedCardIds = parsed.unownedCardIds.filter(id => validIds.has(id));
@@ -1056,15 +1108,117 @@
       return map;
     }
 
-    function getEffectiveTargetSkills() {
+    function getTargetExclusionBreakdown() {
       const excluded = getExcludedSkillMap();
       const legacySummary = getLegacySkillSummary();
-      const eff = new Set();
+      const effTargets = new Set();
+      const mainExcludedTargets = new Set();
+      const legacyOnlyExcludedTargets = new Set();
       state.targetSkills.forEach(sk => {
+        const inMain = excluded.has(sk);
         const leg = legacySummary.get(sk);
-        if (!excluded.has(sk) && !(leg && leg.satisfied)) eff.add(sk);
+        const inLegacy = Boolean(leg && leg.satisfied);
+        if (inMain) {
+          mainExcludedTargets.add(sk);
+        } else if (inLegacy) {
+          legacyOnlyExcludedTargets.add(sk);
+        } else {
+          effTargets.add(sk);
+        }
       });
-      return eff;
+      return {
+        effTargets,
+        mainExcludedTargets,
+        legacyOnlyExcludedTargets,
+        totalExcludedCount: mainExcludedTargets.size + legacyOnlyExcludedTargets.size
+      };
+    }
+
+    function getEffectiveTargetSkills() {
+      return getTargetExclusionBreakdown().effTargets;
+    }
+
+    function openSaveLegacyPresetModal() {
+      let totalEntries = 0;
+      let totalStars = 0;
+      const parentNames = [];
+      LEGACY_SLOTS.forEach(s => {
+        const d = state.legacy.slots[s.id];
+        if (!d) return;
+        const sts = Object.values(d.skills || {});
+        totalEntries += sts.length;
+        totalStars += sts.reduce((a, b) => a + b, 0);
+        if (s.role === 'parent' && d.name) parentNames.push(d.name);
+      });
+      if (totalEntries === 0 && parentNames.length === 0) {
+        showToast('저장할 계승 백인자가 없습니다. 먼저 부모·조부모 백인자를 등록해 주세요.', 'error');
+        return;
+      }
+      const presetObj = state.presets.find(p => p.id === state.activePreset);
+      const defaultName = parentNames.length > 0
+        ? parentNames.join(' × ')
+        : presetObj
+          ? `${presetObj.label} 계승 #${state.legacyPresets.length + 1}`
+          : `계승 세트 #${state.legacyPresets.length + 1}`;
+      const input = document.getElementById('saveLegacyPresetNameInput');
+      input.value = defaultName;
+      const aff = LEGACY_AFFINITY_PRESETS[state.legacy.affinity] || LEGACY_AFFINITY_PRESETS.high_g1;
+      const thText = state.legacy.thresholdMode === 'prob'
+        ? `계승률 ${state.legacy.probThreshold}%+ 제외`
+        : `합산 ★${state.legacy.threshold}+ 제외`;
+      document.getElementById('saveLegacyPresetPreview').innerHTML = `
+        <div class="font-bold text-sky-900">저장할 계승 구성 요약</div>
+        <div>• 등록 백인자: ${totalEntries}개 (총 ★${totalStars})</div>
+        <div>• 기준 설정: ${escapeHtml(aff.label)} · ${escapeHtml(thText)}</div>`;
+      document.getElementById('saveLegacyPresetModal').classList.remove('hidden');
+      setTimeout(() => { input.focus(); input.select(); }, 30);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function saveCurrentLegacyPreset(name) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName) return;
+      let totalEntries = 0;
+      let totalStars = 0;
+      LEGACY_SLOTS.forEach(s => {
+        const d = state.legacy.slots[s.id];
+        if (!d) return;
+        const sts = Object.values(d.skills || {});
+        totalEntries += sts.length;
+        totalStars += sts.reduce((a, b) => a + b, 0);
+      });
+      const aff = LEGACY_AFFINITY_PRESETS[state.legacy.affinity] || LEGACY_AFFINITY_PRESETS.high_g1;
+      const entry = {
+        id: `lp_${Date.now()}`,
+        name: cleanName,
+        summary: `★${totalStars} (${totalEntries}개) · ${aff.label.replace(' + ', '+')}`,
+        legacy: normalizeLegacyState(JSON.parse(JSON.stringify(state.legacy)))
+      };
+      state.legacyPresets.unshift(entry);
+      saveState();
+      renderAll();
+      document.getElementById('saveLegacyPresetModal').classList.add('hidden');
+      showToast(`계승 프리셋 '${cleanName}'을(를) 저장했습니다.`, 'success');
+    }
+
+    function loadLegacyPreset(presetId) {
+      const p = state.legacyPresets.find(x => x.id === presetId);
+      if (!p) return;
+      const wasOpen = state.legacy.panelOpen;
+      state.legacy = normalizeLegacyState(JSON.parse(JSON.stringify(p.legacy)));
+      state.legacy.panelOpen = wasOpen;
+      saveState();
+      renderAll();
+      showToast(`계승 프리셋 '${p.name}'을(를) 불러왔습니다.`, 'success');
+    }
+
+    function deleteLegacyPreset(presetId) {
+      const idx = state.legacyPresets.findIndex(x => x.id === presetId);
+      if (idx < 0) return;
+      const removed = state.legacyPresets.splice(idx, 1)[0];
+      saveState();
+      renderAll();
+      showToast(`계승 프리셋 '${removed.name}'을(를) 삭제했습니다.`);
     }
 
     const legacyModalState = {
@@ -1284,6 +1438,25 @@
             </div>
           </div>`;
       };
+
+      // Render Legacy Presets Bar
+      document.getElementById('legacyPresetsCountBadge').textContent = `${state.legacyPresets.length}개`;
+      const legacyPresetsListEl = document.getElementById('legacyPresetsList');
+      if (state.legacyPresets.length === 0) {
+        legacyPresetsListEl.innerHTML = `<span class="text-[10px] text-slate-400">자주 쓰는 부모·조부모 인자 세트를 저장해 두고 거리·각질별로 바로 불러올 수 있습니다.</span>`;
+      } else {
+        legacyPresetsListEl.innerHTML = state.legacyPresets.map(p => `
+          <div class="inline-flex items-center gap-1 rounded-lg bg-sky-50/80 border border-sky-200 pl-2.5 pr-1.5 py-1 hover:border-sky-400 transition-colors">
+            <button type="button" data-load-legacy-preset="${escapeHtml(p.id)}" class="text-left cursor-pointer">
+              <span class="text-[11px] font-bold text-sky-950 hover:text-sky-700">${escapeHtml(p.name)}</span>
+              <span class="text-[10px] text-slate-500 ml-1">${escapeHtml(p.summary || '')}</span>
+            </button>
+            <button type="button" data-delete-legacy-preset="${escapeHtml(p.id)}" title="계승 프리셋 삭제" class="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer">
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+          </div>
+        `).join('');
+      }
 
       document.getElementById('legacyPedigreeGrid').innerHTML =
         renderSideCol('father', '부계 (부 + 조부1 + 조모1)', 'bg-sky-100 text-sky-900', 'border-sky-200/90') +
@@ -1976,7 +2149,7 @@
       if (effTargets.size === 0) {
         showToast(
           state.targetSkills.size > 0
-            ? '선택한 목표 스킬이 모두 본 육성 카드와 겹쳐 제외되었습니다. 목표 스킬을 추가해 주세요.'
+            ? '선택한 목표 스킬이 모두 본 육성 카드 또는 계승 백인자로 충족되어 제외되었습니다.'
             : '먼저 왼쪽에서 목표 백인자 스킬을 1개 이상 선택해 주세요.',
           'error'
         );
@@ -2024,10 +2197,13 @@
       state.deck = newDeck;
       saveState();
       renderAll();
-      const excludedCnt = state.targetSkills.size - effTargets.size;
+      const bd = getTargetExclusionBreakdown();
+      const exParts = [];
+      if (bd.mainExcludedTargets.size > 0) exParts.push(`본육성 ${bd.mainExcludedTargets.size}개`);
+      if (bd.legacyOnlyExcludedTargets.size > 0) exParts.push(`계승충족 ${bd.legacyOnlyExcludedTargets.size}개`);
       showToast(
-        excludedCnt > 0
-          ? `본 육성 중복 ${excludedCnt}개 제외 후 목표 ${covered.size}/${effTargets.size}개 커버 6장을 편성했습니다.`
+        exParts.length > 0
+          ? `${exParts.join('·')} 제외 후 남은 목표 ${covered.size}/${effTargets.size}개 커버 6장을 편성했습니다.`
           : `목표 스킬 ${covered.size}/${effTargets.size}개를 커버하는 최적 6장을 편성했습니다.`,
         'success'
       );
@@ -2129,14 +2305,16 @@
 
       // Render Exclude Cards Bar
       const excludedSkillMap = getExcludedSkillMap();
-      const effTargets = getEffectiveTargetSkills();
-      const overlappedTargetCount = state.targetSkills.size - effTargets.size;
+      const exclusionBreakdown = getTargetExclusionBreakdown();
+      const effTargets = exclusionBreakdown.effTargets;
+      const mainExcludedCount = exclusionBreakdown.mainExcludedTargets.size;
+      const legacyExcludedCount = exclusionBreakdown.legacyOnlyExcludedTargets.size;
       const excludeCards = state.excludeCardIds.map(getCardById).filter(Boolean);
       document.getElementById('excludeScopeSelect').value = state.excludeScope;
       document.getElementById('excludeCountBadge').textContent =
         `${excludeCards.length}장 · 제외 스킬 ${excludedSkillMap.size}종` +
-        (overlappedTargetCount > 0 ? ` (목표 ${overlappedTargetCount}개 제외됨)` : '');
-      document.getElementById('purgeExcludedTargetsBtn').classList.toggle('hidden', overlappedTargetCount === 0);
+        (mainExcludedCount > 0 ? ` (목표 ${mainExcludedCount}개 제외됨)` : '');
+      document.getElementById('purgeExcludedTargetsBtn').classList.toggle('hidden', mainExcludedCount === 0);
 
       const excludeChipsEl = document.getElementById('excludeCardsChips');
       if (excludeCards.length === 0) {
@@ -2199,16 +2377,19 @@
       const missingTargets = targetArr.filter(s => !skillMap.has(s));
       const pct = targetArr.length > 0 ? Math.round((coveredTargets.length / targetArr.length) * 100) : 0;
 
+      const covExParts = [];
+      if (mainExcludedCount > 0) covExParts.push(`본육성 ${mainExcludedCount}개`);
+      if (legacyExcludedCount > 0) covExParts.push(`계승충족 ${legacyExcludedCount}개`);
       document.getElementById('coverageText').textContent =
         `${coveredTargets.length} / ${targetArr.length} (${pct}%)` +
-        (overlappedTargetCount > 0 ? ` · 본육성 중복 ${overlappedTargetCount}개 제외` : '');
+        (covExParts.length > 0 ? ` · ${covExParts.join(' / ')} 제외` : '');
       document.getElementById('coverageBar').style.width = `${pct}%`;
 
       const missingEl = document.getElementById('missingSkillsArea');
       if (targetArr.length === 0) {
-        missingEl.innerHTML = `<span class="text-[11px] text-slate-400">${state.targetSkills.size > 0 ? '선택한 목표 스킬이 모두 본 육성 카드와 겹쳐 제외되었습니다.' : '왼쪽에서 목표 백인자 스킬을 선택해 보세요.'}</span>`;
+        missingEl.innerHTML = `<span class="text-[11px] text-slate-400">${state.targetSkills.size > 0 ? '선택한 목표 스킬이 모두 본 육성 카드 또는 계승 백인자로 충족되어 제외되었습니다.' : '왼쪽에서 목표 백인자 스킬을 선택해 보세요.'}</span>`;
       } else if (missingTargets.length === 0) {
-        missingEl.innerHTML = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>본 육성 중복을 제외한 모든 목표 백인자 스킬을 확보했습니다!</span>`;
+        missingEl.innerHTML = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>제외 항목을 뺀 모든 목표 백인자 스킬을 확보했습니다!</span>`;
       } else {
         missingEl.innerHTML = `<span class="text-[11px] font-semibold text-rose-600 mr-1">미확보 (${missingTargets.length}):</span>` +
           missingTargets.map(sk => `
@@ -2343,8 +2524,8 @@
           : 'bg-white border-slate-200/80 hover:bg-slate-50';
         const legacyBadge = legacyRec
           ? isLegacySatisfied
-            ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 text-sky-800 border border-sky-300">계승 충족 ★${legacyRec.totalStars} (제외)</span>`
-            : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200">계승 ★${legacyRec.totalStars}/${legacyTh} (★${legacyRec.remaining} 필요)</span>`
+            ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-100 text-sky-800 border border-sky-300">계승 충족 ${legacyRec.probPct}% · ★${legacyRec.totalStars} (제외)</span>`
+            : `<span class="px-1.5 py-0.2 rounded text-[9px] font-bold bg-sky-50 text-sky-700 border border-sky-200">계승 ${legacyRec.probPct}% · ★${legacyRec.totalStars}${legacyRec.needText ? ` (${escapeHtml(legacyRec.needText)})` : ''}</span>`
           : '';
         return `
           <button type="button" data-toggle-skill="${escapeHtml(sk.name)}" class="w-full text-left px-2.5 py-2 rounded-xl border transition-colors flex items-start justify-between gap-2 cursor-pointer ${rowCls}">
@@ -2450,6 +2631,7 @@
 
       const effTargets = getEffectiveTargetSkills();
       const excludedSkillMap = getExcludedSkillMap();
+      const legacySummaryMap = getLegacySkillSummary();
       gridEl.innerHTML = visibleCards.map(card => {
         const inDeck = state.deck.includes(card.id);
         const isExcludedCard = state.excludeCardIds.includes(card.id);
@@ -2495,6 +2677,7 @@
                 ${shownSkills.map(sk => {
                   const matched = effTargets.has(sk);
                   const isEx = excludedSkillMap.has(sk);
+                  const isLegSat = Boolean(legacySummaryMap.get(sk)?.satisfied);
                   const isHint = (card.hintSkills || []).includes(sk);
                   return `
                     <span class="px-1.5 py-0.5 rounded text-[10px] border ${
@@ -2502,6 +2685,8 @@
                         ? 'bg-emerald-100 text-emerald-900 border-emerald-300 font-bold'
                         : isEx
                         ? 'bg-amber-50 text-amber-700/70 border-amber-200 line-through'
+                        : isLegSat
+                        ? 'bg-sky-50 text-sky-700/70 border-sky-200 line-through'
                         : isHint
                         ? 'bg-white text-slate-700 border-slate-200'
                         : 'bg-slate-50 text-slate-500 border-slate-200/80'
@@ -2556,6 +2741,9 @@
         </div>
         <h3 class="text-base font-bold text-slate-900">${escapeHtml(card.title)}</h3>`;
 
+      const effTargets = getEffectiveTargetSkills();
+      const excludedSkillMap = getExcludedSkillMap();
+      const legacySummary = getLegacySkillSummary();
       const renderSkillTable = (skills, label) => {
         if (!skills || skills.length === 0) {
           return `<div class="text-xs text-slate-400">해당 스킬 없음</div>`;
@@ -2563,13 +2751,25 @@
         return `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             ${skills.map(sk => {
-              const meta = SKILL_META[sk] || { pt: 160, cat: '속도', cond: '상세 조건 미등록' };
-              const matched = state.targetSkills.has(sk);
+              const meta = getSkillMeta(sk);
+              const matched = effTargets.has(sk);
+              const isEx = excludedSkillMap.has(sk);
+              const isLegSat = Boolean(legacySummary.get(sk)?.satisfied);
               return `
-                <div class="p-2 rounded-lg border ${matched ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'}">
+                <div class="p-2 rounded-lg border ${
+                  matched
+                    ? 'bg-emerald-50 border-emerald-300'
+                    : isEx
+                    ? 'bg-amber-50/70 border-amber-200'
+                    : isLegSat
+                    ? 'bg-sky-50/70 border-sky-200'
+                    : 'bg-slate-50 border-slate-200'
+                }">
                   <div class="flex items-center justify-between gap-1">
-                    <span class="text-xs font-bold ${matched ? 'text-emerald-900' : 'text-slate-800'}">${escapeHtml(sk)}</span>
-                    <span class="text-[10px] font-semibold text-slate-500">${meta.pt}pt</span>
+                    <span class="text-xs font-bold ${
+                      matched ? 'text-emerald-900' : (isEx || isLegSat) ? 'text-slate-500 line-through' : 'text-slate-800'
+                    }">${escapeHtml(sk)}</span>
+                    <span class="text-[10px] font-semibold text-slate-500">${isEx ? '본육성 제외' : isLegSat ? '계승 충족' : `${meta.pt}pt`}</span>
                   </div>
                   <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(meta.cond)}</div>
                 </div>`;
@@ -3061,6 +3261,46 @@
         saveState();
         renderLegacySection();
         if (window.lucide) lucide.createIcons();
+      });
+
+      document.getElementById('openSaveLegacyPresetBtn').addEventListener('click', openSaveLegacyPresetModal);
+
+      document.getElementById('closeSaveLegacyPresetModalBtn').addEventListener('click', () => {
+        document.getElementById('saveLegacyPresetModal').classList.add('hidden');
+      });
+      document.getElementById('cancelSaveLegacyPresetBtn').addEventListener('click', () => {
+        document.getElementById('saveLegacyPresetModal').classList.add('hidden');
+      });
+      document.getElementById('saveLegacyPresetModal').addEventListener('click', e => {
+        if (e.target.id === 'saveLegacyPresetModal') {
+          document.getElementById('saveLegacyPresetModal').classList.add('hidden');
+        }
+      });
+      document.getElementById('confirmSaveLegacyPresetBtn').addEventListener('click', () => {
+        const name = document.getElementById('saveLegacyPresetNameInput').value.trim();
+        if (!name) {
+          showToast('프리셋 이름을 입력해 주세요.', 'error');
+          return;
+        }
+        saveCurrentLegacyPreset(name);
+      });
+      document.getElementById('saveLegacyPresetNameInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('confirmSaveLegacyPresetBtn').click();
+        }
+      });
+
+      document.getElementById('legacyPresetsList').addEventListener('click', e => {
+        const delBtn = e.target.closest('[data-delete-legacy-preset]');
+        if (delBtn) {
+          deleteLegacyPreset(delBtn.dataset.deleteLegacyPreset);
+          return;
+        }
+        const loadBtn = e.target.closest('[data-load-legacy-preset]');
+        if (loadBtn) {
+          loadLegacyPreset(loadBtn.dataset.loadLegacyPreset);
+        }
       });
 
       document.getElementById('clearLegacyBtn').addEventListener('click', () => {
